@@ -1,0 +1,182 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String         @id @default(cuid())
+  name         String
+  email        String         @unique
+  passwordHash String
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  settings     UserSettings?
+  arcs         Arc[]
+  checkIns     DailyCheckIn[]
+}
+
+model UserSettings {
+  id                   String   @id @default(cuid())
+  userId               String   @unique
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theme                String   @default("dark") // "dark" | "light"
+  coachingStyle        String   @default("normal") // "normal" | "direct"
+  notificationsEnabled Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model Arc {
+  id              String           @id @default(cuid())
+  userId          String
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title           String           @default("WINTER ARC")
+  objective       String
+  startDate       DateTime
+  endDate         DateTime
+  status          String           @default("ACTIVE") // "ACTIVE" | "COMPLETED" | "ABANDONED"
+  focusAreas      String           // Comma-separated list of focus categories
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  goals           Goal[]
+  tasks           Task[]
+  dailyTasks      DailyTask[]
+  checkIns        DailyCheckIn[]
+  progressMetrics ProgressMetric[]
+  weeklyReviews   WeeklyReview[]
+
+  @@index([userId])
+}
+
+model Goal {
+  id           String   @id @default(cuid())
+  arcId        String
+  arc          Arc      @relation(fields: [arcId], references: [id], onDelete: Cascade)
+  title        String
+  description  String?
+  category     String   // "Fitness", "Learning", "Career", "Discipline", "Reading", "Health", "Productivity", "Personal", "Custom"
+  targetValue  Float?
+  currentValue Float    @default(0)
+  unit         String?
+  isCompleted  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([arcId])
+}
+
+model Task {
+  id          String      @id @default(cuid())
+  arcId       String
+  arc         Arc         @relation(fields: [arcId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  category    String
+  target      Float       @default(1)
+  unit        String      @default("times")
+  minTarget   Float       @default(1) // Minimum required for "No Zero Days"
+  isActive    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  dailyTasks  DailyTask[]
+
+  @@index([arcId])
+}
+
+model DailyTask {
+  id             String    @id @default(cuid())
+  taskId         String
+  task           Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  arcId          String
+  arc            Arc       @relation(fields: [arcId], references: [id], onDelete: Cascade)
+  dayNumber      Int       // 1..120
+  date           DateTime
+  isCompleted    Boolean   @default(false)
+  isMinCompleted Boolean   @default(false)
+  valueRecorded  Float     @default(0)
+  notes          String?
+  completedAt    DateTime?
+
+  @@unique([taskId, dayNumber])
+  @@index([arcId, dayNumber])
+  @@index([date])
+}
+
+model DailyCheckIn {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  arcId     String
+  arc       Arc      @relation(fields: [arcId], references: [id], onDelete: Cascade)
+  dayNumber Int      // 1..120
+  date      DateTime
+  mood      Int      @default(3) // 1..5
+  energy    Int      @default(3) // 1..5
+  focus     Int      @default(3) // 1..5
+  stress    Int      @default(3) // 1..5
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([arcId, dayNumber])
+  @@index([userId, date])
+}
+
+model ProgressMetric {
+  id           String              @id @default(cuid())
+  arcId        String
+  arc          Arc                 @relation(fields: [arcId], references: [id], onDelete: Cascade)
+  title        String
+  category     String              @default("General")
+  unit         String
+  beforeValue  Float
+  currentValue Float
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  logs         ProgressMetricLog[]
+
+  @@index([arcId])
+}
+
+model ProgressMetricLog {
+  id        String         @id @default(cuid())
+  metricId  String
+  metric    ProgressMetric @relation(fields: [metricId], references: [id], onDelete: Cascade)
+  dayNumber Int
+  value     Float
+  date      DateTime       @default(now())
+  notes     String?
+
+  @@index([metricId])
+}
+
+model WeeklyReview {
+  id                  String   @id @default(cuid())
+  arcId               String
+  arc                 Arc      @relation(fields: [arcId], references: [id], onDelete: Cascade)
+  weekNumber          Int      // 1..17
+  startDate           DateTime
+  endDate             DateTime
+  tasksCompletedCount Int      @default(0)
+  tasksMissedCount    Int      @default(0)
+  whatWentWell        String
+  whatWentWrong       String
+  improvements        String
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@unique([arcId, weekNumber])
+  @@index([arcId])
+}
+
