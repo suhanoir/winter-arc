@@ -28,6 +28,19 @@ const authOnlyRoutes = ["/login", "/register"];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // 1. Maintenance Mode Check
+  const isMaintenanceMode = process.env.MAINTENANCE_MODE === "true";
+  if (isMaintenanceMode) {
+    if (pathname !== "/maintenance") {
+      return NextResponse.redirect(new URL("/maintenance", request.url));
+    }
+    return NextResponse.next();
+  } else if (pathname === "/maintenance") {
+    return NextResponse.redirect(new URL("/", request.url));
+  }
+
+  // 2. Authentication Check
   const sessionCookie = request.cookies.get(SESSION_COOKIE_NAME);
 
   let isAuthenticated = false;
@@ -61,4 +74,3 @@ export const config = {
     "/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
-
